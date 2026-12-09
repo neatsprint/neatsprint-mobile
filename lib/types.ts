@@ -81,6 +81,20 @@ export interface MyDay {
 	completed_today: number;
 }
 
+export interface WorkSession {
+	id: string;
+	user_id: string;
+	item_id: string | null;
+	project_id: string | null;
+	sprint_id: string | null;
+	device_id: string | null;
+	state: 'RUNNING' | 'PAUSED' | string;
+	started_at: string;
+	ended_at: string | null;
+	elapsed_seconds: number;
+	comment: string | null;
+}
+
 export interface TenantUser {
 	id: string;
 	email: string;

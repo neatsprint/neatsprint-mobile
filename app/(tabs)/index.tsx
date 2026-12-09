@@ -4,6 +4,7 @@ import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native'
 
 import { ItemCard } from '@/components/item-card';
 import { EmptyState, ErrorState, LoadingState, Screen } from '@/components/screen';
+import { TimerCard } from '@/components/timer-card';
 import { useMyDay } from '@/hooks/use-my-day';
 import { useNotifications } from '@/hooks/use-notifications';
 import { useToday } from '@/hooks/use-today';
@@ -61,6 +62,8 @@ export default function HomeScreen() {
           ) : null}
         </Pressable>
       </View>
+
+      <TimerCard />
 
       {query.isPending ? (
         <LoadingState label="Loading your day…" />

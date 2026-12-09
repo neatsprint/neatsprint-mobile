@@ -46,7 +46,7 @@ EXPO_PUBLIC_API_URL=http://192.168.1.20:8000/api/v1 npm start
 | :--- | :--- |
 | `/sign-in` | Email + password, TOTP challenge, inline problem details, password visibility |
 | `/unlock` | OS biometric prompt before the saved refresh token is used; password fallback |
-| `/(tabs)` Home | Greeting, open/completed counters, items assigned to you, notification bell |
+| `/(tabs)` Home | Greeting, open/completed counters, items assigned to you, notification bell, **Timer running** card with **Stop timer** |
 | `/(tabs)/work` | Assigned items grouped by project with All / Open / Done filters |
 | `/(tabs)/chat` | Channel rail with unread counts, last activity and a live/offline pill |
 | `/chat/[id]` | Thread: history paging, composer, live edits/deletes, mark read |
@@ -106,6 +106,8 @@ Gates from `docs/SECURITY_REVIEW_P2.md` in the platform repository, §3:
 | Status change | `POST /tasks/backlog/{id}/transition` |
 | Manual time (queued) | `POST /work/sync` with `Idempotency-Key` |
 | Today's total | `GET /work/today` |
+| Running timer | `GET /work/current` (polls every 30 s) |
+| Remote stop | `POST /work/timer/stop-remote`, then `POST /work/stop` for web-started or revoked-device timers |
 | Chat channels / history | `GET /chat/channels`, `GET /chat/channels/{id}/messages` |
 | Send / edit / delete a message | `POST /chat/channels/{id}/messages` (client UUIDv7), `PATCH`/`DELETE /chat/messages/{id}` |
 | Live socket | `POST /chat/tickets` (`client=MOBILE`) → `GET /chat/ws?ticket=` |
@@ -122,7 +124,7 @@ Gates from `docs/SECURITY_REVIEW_P2.md` in the platform repository, §3:
 ```bash
 npm run typecheck
 npm run lint
-npm test              # 70 unit tests (api client, session, queue, sync, chat socket, links, push)
+npm test              # 76 unit tests (api client, session, queue, sync, chat, links, push, timer)
 npm run export:android
 npm run smoke         # live stack: 16 auth/list assertions against the gateway
 npm run smoke:chat    # live stack: 23 chat/socket/push assertions
@@ -160,14 +162,17 @@ needs a physical device.
 9. Open Chat, send a message: it appears immediately; a second signed-in device sees it live.
 10. Receive an assignment while the app is closed, tap the push: the item opens (dev build).
 11. Open a notification from the bell: the item or channel opens and the badge clears.
+12. Start a timer on the desktop, open Home on the phone: the card shows the elapsed time;
+    tap **Stop timer** and the desktop stops within 20 seconds with the idle segments intact.
 
 ## Before starting Phase 2 continued
 
 Read `docs/ARCHITECTURE.md` §8, `docs/DEVELOPMENT_PLAN.md` P2, `docs/UI_UX_DESIGN.md` §9 and
 `docs/MOBILE_GUIDE.md`. The offline queue is encrypted at rest (ADR-037), deep links are
-API-authorised (ADR-036, MOB-04 closed), chat is live over the ticket socket and push delivers
-through FCM from IAM when credentials exist (ADR-039). Next: remote timer stop (`P2-T11`), then
-release pipelines (`P2-T13`) and store submissions (`P2-T20`).
+API-authorised (ADR-036, MOB-04 closed), chat is live over the ticket socket, push delivers through
+FCM from IAM when credentials exist (ADR-039), and the phone stops a desktop timer by queueing a
+`STOP_TIMER` command (ADR-040). Next: release pipelines (`P2-T13`), then mobile Google sign-in
+(`P2-T24`) and store submissions (`P2-T20`).
 
 ## Licence
 
