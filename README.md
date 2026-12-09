@@ -97,7 +97,13 @@ npm run smoke         # live stack: 16 assertions against the gateway
 ```
 
 `npm run smoke` needs the platform stack (`docker compose up -d`). It signs in, reads the profile
-and my day, opens an item, rotates the refresh token and checks revocation. Device-only behaviour
+and my day, opens an item, rotates the refresh token and checks revocation.
+
+Device evidence (Android API 36 emulator, Expo Go 58.0.6, 2026-12-09): sign-in against the live
+gateway, Home with the seeded assigned items, My work filters/grouping, item detail, Profile,
+force-stop → unlock screen (session survived in SecureStore), password fallback, and sign-out →
+force-stop → password form (session wiped). Biometric enrolment is unavailable on that emulator, so
+the prompt itself still needs a physical device. Device-only behaviour
 (biometrics, Keychain/Keystore, Expo Go) must be exercised on a simulator or phone — see the
 checklist below.
 
