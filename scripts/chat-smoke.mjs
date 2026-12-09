@@ -67,7 +67,7 @@ function openSocket(ticket) {
       }
       events.push(parsed);
       for (const waiter of [...waiters]) {
-        if (waiter.match(parsed)) {
+        if (waiter.accept(parsed)) {
           waiters.splice(waiters.indexOf(waiter), 1);
           clearTimeout(waiter.timer);
           waiter.resolve(parsed);
@@ -80,13 +80,13 @@ function openSocket(ticket) {
       resolve({
         socket,
         events,
-        waitFor(match, ms = 8_000) {
-          const existing = events.find(match);
+        waitFor(predicate, ms = 8_000) {
+          const existing = events.find(predicate);
           if (existing) {
             return Promise.resolve(existing);
           }
           return new Promise((res, rej) => {
-            const waiter = { match, resolve: res };
+            const waiter = { accept: predicate, resolve: res };
             waiter.timer = setTimeout(() => {
               waiters.splice(waiters.indexOf(waiter), 1);
               rej(new Error('timed out waiting for a socket event'));
