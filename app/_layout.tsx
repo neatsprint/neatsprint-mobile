@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/providers/auth';
 import { QueryProvider } from '@/providers/query';
+import { QueueProvider } from '@/providers/queue';
 import { colors } from '@/theme/tokens';
 
 function useAuthRedirect() {
@@ -66,6 +67,7 @@ function RootNavigator() {
       <Stack.Screen name="sign-in" options={{ headerShown: false }} />
       <Stack.Screen name="unlock" options={{ headerShown: false }} />
       <Stack.Screen name="item/[id]" options={{ title: 'Item' }} />
+      <Stack.Screen name="log-time" options={{ title: 'Log time', presentation: 'modal' }} />
     </Stack>
   );
 }
@@ -75,8 +77,10 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryProvider>
         <AuthProvider>
-          <StatusBar style="dark" />
-          <RootNavigator />
+          <QueueProvider>
+            <StatusBar style="dark" />
+            <RootNavigator />
+          </QueueProvider>
         </AuthProvider>
       </QueryProvider>
     </SafeAreaProvider>

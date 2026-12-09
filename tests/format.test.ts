@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { firstName, formatDate, greeting, pluralise, todayLabel, typeLabel } from '@/lib/format';
+import {
+  firstName,
+  formatDate,
+  formatDuration,
+  greeting,
+  pluralise,
+  todayLabel,
+  typeLabel,
+} from '@/lib/format';
 
 describe('format helpers', () => {
   it('formats dates without a year when it is the current year', () => {
@@ -32,5 +40,13 @@ describe('format helpers', () => {
     expect(todayLabel(new Date('2026-12-09T08:00:00'))).toBe('Wednesday 9 Dec');
     expect(typeLabel('STORY')).toBe('Story');
     expect(typeLabel('CUSTOM')).toBe('CUSTOM');
+  });
+
+  it('formats work totals', () => {
+    expect(formatDuration(0)).toBe('0m');
+    expect(formatDuration(59)).toBe('1m');
+    expect(formatDuration(45 * 60)).toBe('45m');
+    expect(formatDuration(2 * 3600)).toBe('2h');
+    expect(formatDuration(2 * 3600 + 15 * 60)).toBe('2h 15m');
   });
 });

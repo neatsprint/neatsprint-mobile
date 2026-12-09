@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SyncBanner } from '@/components/sync-banner';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 
 export function Screen({
@@ -26,6 +27,7 @@ export function Screen({
   const content = <View style={padded ? styles.padded : undefined}>{children}</View>;
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+      <SyncBanner />
       {scroll ? (
         <ScrollView
           contentContainerStyle={styles.scrollContent}

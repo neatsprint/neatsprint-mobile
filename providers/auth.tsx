@@ -13,6 +13,7 @@ import {
 import { api, getSession, hydrateSession, setSession, setSessionExpiredHandler } from '@/lib/api';
 import { ApiError, type StoredSession } from '@/lib/api-client';
 import { biometricState, unlockWithBiometrics, type BiometricState } from '@/lib/biometrics';
+import { offlineQueue } from '@/lib/offline-queue';
 import { isMfaChallenge, type SessionUser, type TokenPair } from '@/lib/types';
 
 export type AuthState = 'loading' | 'signedOut' | 'locked' | 'signedIn';
@@ -103,6 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setError('Your session expired. Sign in again.');
       setState('signedOut');
       queryClient.clear();
+      void offlineQueue.clear();
     });
     return () => setSessionExpiredHandler(null);
   }, [queryClient]);
@@ -212,6 +214,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMfaToken(null);
     setState('signedOut');
     queryClient.clear();
+    await offlineQueue.clear();
   }, [queryClient]);
 
   const signOut = useCallback(async () => {

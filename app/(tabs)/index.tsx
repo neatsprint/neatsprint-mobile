@@ -3,13 +3,15 @@ import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { ItemCard } from '@/components/item-card';
 import { EmptyState, ErrorState, LoadingState, Screen } from '@/components/screen';
 import { useMyDay } from '@/hooks/use-my-day';
-import { greeting, pluralise, todayLabel } from '@/lib/format';
+import { useToday } from '@/hooks/use-today';
+import { formatDuration, greeting, pluralise, todayLabel } from '@/lib/format';
 import { useAuth } from '@/providers/auth';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 
 export default function HomeScreen() {
   const { user } = useAuth();
   const query = useMyDay();
+  const today = useToday();
   const myDay = query.data;
   const projectNames = new Map((myDay?.projects ?? []).map((project) => [project.id, project.name]));
   const openItems = (myDay?.assigned_items ?? []).filter((item) => item.status !== 'DONE');
@@ -19,8 +21,11 @@ export default function HomeScreen() {
       refreshControl={
         <RefreshControl
           colors={[colors.primary]}
-          onRefresh={() => void query.refetch()}
-          refreshing={query.isRefetching}
+          onRefresh={() => {
+            void query.refetch();
+            void today.refetch();
+          }}
+          refreshing={query.isRefetching || today.isRefetching}
           tintColor={colors.primary}
         />
       }
@@ -52,6 +57,12 @@ export default function HomeScreen() {
             <View style={styles.stat}>
               <Text style={styles.statValue}>{myDay?.completed_today ?? 0}</Text>
               <Text style={styles.statLabel}>Completed today</Text>
+            </View>
+            <View style={styles.stat}>
+              <Text style={styles.statValue}>
+                {formatDuration(today.data?.total_seconds ?? 0)}
+              </Text>
+              <Text style={styles.statLabel}>Logged today</Text>
             </View>
           </View>
 
@@ -96,7 +107,7 @@ const styles = StyleSheet.create({
   },
   statsRow: {
     flexDirection: 'row',
-    gap: spacing.md,
+    gap: spacing.sm,
     marginBottom: spacing.xl,
   },
   stat: {
@@ -106,13 +117,13 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     flex: 1,
     gap: spacing.xs,
-    padding: spacing.lg,
+    padding: spacing.md,
   },
   statValue: {
     color: colors.textPrimary,
-    fontSize: 28,
+    fontSize: 22,
     fontWeight: '700',
-    lineHeight: 34,
+    lineHeight: 28,
   },
   statLabel: {
     ...typography.caption,
