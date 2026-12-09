@@ -51,6 +51,8 @@ EXPO_PUBLIC_API_URL=http://192.168.1.20:8000/api/v1 npm start
 | `/item/[id]` | Item key, status, priority, estimate, due date, project and description |
 
 The app is read-only in `P2-T08`. Status changes and manual time (`P2-T09`) are the first writes.
+The launcher icon and splash still use the Expo template assets; the branded store assets are
+generated from the masters with `scripts/brand_assets.py` in `P2-T13`/`P2-T20`.
 
 ## Security behaviour
 
