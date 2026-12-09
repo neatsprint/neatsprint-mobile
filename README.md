@@ -2,33 +2,116 @@
 
 NeatSprint mobile app — on-the-go visibility, manual time and collaboration.
 
-> **Status**: planned for **Phase 2**. This repository contains scaffold notes only.
+> **Status**: **P2-T08 delivered** (2026-12-09). Sign-in with MFA, biometric unlock, `My day`,
+> `My work` and read-only item detail run against the existing API. Status updates, manual time and
+> the offline queue arrive in `P2-T09`; chat, push and deep-link routing in `P2-T10`; remote timer
+> stop in `P2-T11`. Screenshot review stays desktop-only.
 
-## Planned stack
+## Stack
 
 | Component | Choice |
 | :--- | :--- |
-| Framework | React Native (Expo) + TypeScript |
-| Local data | WatermelonDB (SQLite, JSI) |
-| Secure storage | Expo SecureStore (Keychain/Keystore) |
-| Push | Expo Push (FCM/APNs) |
-| Auth | Email/password + Google, biometric unlock |
+| Framework | Expo SDK 58 (React Native 0.88) + TypeScript, Expo Router |
+| Data | TanStack Query 5 |
+| Secure storage | Expo SecureStore (iOS Keychain / Android Keystore) |
+| Biometrics | `expo-local-authentication` (Face ID / Touch ID / fingerprint) |
+| Push | Expo Notifications (wired in `P2-T10`) |
+| Auth | Email/password + TOTP MFA, rotating refresh tokens |
 
-## Planned scope
+Design tokens mirror `docs/UI_UX_DESIGN.md` §2.2 and the web app's `globals.css`.
 
-- View assigned projects, items and notifications.
-- Update item status and log manual time.
-- Start/stop the desktop timer remotely.
-- Team chat, presence and push notifications.
-- Offline queue mirroring the desktop sync design.
+## Quick start
 
-## Explicitly excluded
+```bash
+npm install
+npm start            # Expo dev server (press a / i, or scan with Expo Go)
+```
 
-Screenshot review stays desktop-only so the privacy story remains unambiguous.
+The API base URL defaults to `http://localhost:8000/api/v1`, which works from a simulator. A
+**physical phone needs your machine's LAN address** and the gateway must be reachable from it:
 
-## Before starting Phase 2
+```bash
+EXPO_PUBLIC_API_URL=http://192.168.1.20:8000/api/v1 npm start
+```
 
-Read `docs/ARCHITECTURE.md` §8, `docs/DEVELOPMENT_PLAN.md` P2, and `docs/UI_UX_DESIGN.md` §9.
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `EXPO_PUBLIC_API_URL` | `http://localhost:8000/api/v1` | Gateway base URL |
+| `EXPO_PUBLIC_WEB_URL` | `http://localhost:3000` | Web app, used by links in `P2-T10` |
+
+## Screens (P2-T08)
+
+| Route | What it does |
+| :--- | :--- |
+| `/sign-in` | Email + password, TOTP challenge, inline problem details, password visibility |
+| `/unlock` | OS biometric prompt before the saved refresh token is used; password fallback |
+| `/(tabs)` Home | Greeting, open/completed counters, items assigned to you |
+| `/(tabs)/work` | Assigned items grouped by project with All / Open / Done filters |
+| `/(tabs)/profile` | Identity, roles, biometric state, API target, sign out and sign out everywhere |
+| `/item/[id]` | Item key, status, priority, estimate, due date, project and description |
+
+The app is read-only in `P2-T08`. Status changes and manual time (`P2-T09`) are the first writes.
+
+## Security behaviour
+
+Gates from `docs/SECURITY_REVIEW_P2.md` in the platform repository, §3:
+
+- **Tokens** live in SecureStore with `WHEN_UNLOCKED_THIS_DEVICE_ONLY`; AsyncStorage and files are
+  never used. `lib/session.test.ts` pins the key set.
+- **Biometric gate**: on launch a saved session is `locked` until `expo-local-authentication`
+  succeeds. Cancelling never falls back to a PIN; it falls back to the password form
+  (`disableDeviceFallback: true`).
+- **Refresh rotation**: `POST /auth/refresh` returns a new pair; only the newest is persisted.
+  Concurrent `401`s share one refresh request, so a rotated token is never replayed.
+- **Logout** revokes the session, then wipes every SecureStore key and the query cache. Failed
+  network calls never leave tokens on the device. `Sign out everywhere` calls `/auth/logout-all`.
+- **Logging** is allow-listed (`lib/logging.ts`): tokens, passwords, emails, titles and message
+  bodies are dropped before anything reaches the console or a crash reporter.
+- **Device binding** is deferred: mobile stays refresh-token-only in Phase 2 (ADR-035) with the
+  rotation, revoke-all and biometric controls above. The desktop agent keeps its Ed25519 key.
+- **Deep links** use the registered `neatsprint://` scheme; every id is re-authorised by the API
+  before a screen renders it (ADR-036). Link handling ships with `P2-T10`.
+
+## API contract used
+
+| Action | Endpoint |
+| :--- | :--- |
+| Sign in / MFA / refresh / logout | `POST /auth/login`, `/auth/login/mfa`, `/auth/refresh`, `/auth/logout`, `/auth/logout-all` |
+| Profile | `GET /auth/me` |
+| Home and lists | `GET /tasks/my-day` |
+| Item detail | `GET /tasks/backlog/{id}` |
+
+`lib/api-client.ts` unwraps the `{ data, meta }` envelope, maps RFC 7807 problem details to
+`ApiError`, refreshes proactively 30 s before expiry and once reactively on `401`.
+
+## Verification
+
+```bash
+npm run typecheck
+npm run lint
+npm test              # 22 unit tests (api client, session, logging, formatting)
+npm run export:android
+npm run smoke         # live stack: 16 assertions against the gateway
+```
+
+`npm run smoke` needs the platform stack (`docker compose up -d`). It signs in, reads the profile
+and my day, opens an item, rotates the refresh token and checks revocation. Device-only behaviour
+(biometrics, Keychain/Keystore, Expo Go) must be exercised on a simulator or phone — see the
+checklist below.
+
+### Device checklist (manual)
+
+1. Sign in, kill the app, relaunch: the unlock screen prompts for Face ID / fingerprint.
+2. Cancel the prompt and choose **Use password instead**: the password form appears, no PIN prompt.
+3. Sign out: relaunch shows the password form, not the unlock screen.
+4. Sign out everywhere from Profile, then try an old refresh token: the server rejects it.
+5. Enable airplane mode and open Home: the request fails with the retry state, no crash.
+
+## Before starting Phase 2 continued
+
+Read `docs/ARCHITECTURE.md` §8, `docs/DEVELOPMENT_PLAN.md` P2, `docs/UI_UX_DESIGN.md` §9 and
+`docs/MOBILE_GUIDE.md`. `P2-T09` must use an encrypted store for the offline queue (MOB-02) and
+`P2-T10` must authorise every deep link (MOB-04).
 
 ## Licence
 
