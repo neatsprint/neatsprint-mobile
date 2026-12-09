@@ -1,8 +1,11 @@
-import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { ItemCard } from '@/components/item-card';
 import { EmptyState, ErrorState, LoadingState, Screen } from '@/components/screen';
 import { useMyDay } from '@/hooks/use-my-day';
+import { useNotifications } from '@/hooks/use-notifications';
 import { useToday } from '@/hooks/use-today';
 import { formatDuration, greeting, pluralise, todayLabel } from '@/lib/format';
 import { useAuth } from '@/providers/auth';
@@ -10,11 +13,14 @@ import { colors, radius, spacing, typography } from '@/theme/tokens';
 
 export default function HomeScreen() {
   const { user } = useAuth();
+  const router = useRouter();
   const query = useMyDay();
   const today = useToday();
+  const notifications = useNotifications();
   const myDay = query.data;
   const projectNames = new Map((myDay?.projects ?? []).map((project) => [project.id, project.name]));
   const openItems = (myDay?.assigned_items ?? []).filter((item) => item.status !== 'DONE');
+  const unread = (notifications.data ?? []).filter((item) => item.read_at === null).length;
 
   return (
     <Screen
@@ -31,12 +37,29 @@ export default function HomeScreen() {
       }
     >
       <View style={styles.header}>
-        <Text style={styles.eyebrow}>{todayLabel()}</Text>
-        <Text style={styles.title}>
-          {greeting()}
-          {user ? `, ${user.full_name.split(' ')[0]}` : ''}
-        </Text>
-        <Text style={styles.subtitle}>Here is what needs you today.</Text>
+        <View style={styles.headerText}>
+          <Text style={styles.eyebrow}>{todayLabel()}</Text>
+          <Text style={styles.title}>
+            {greeting()}
+            {user ? `, ${user.full_name.split(' ')[0]}` : ''}
+          </Text>
+          <Text style={styles.subtitle}>Here is what needs you today.</Text>
+        </View>
+        <Pressable
+          accessibilityLabel={
+            unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'
+          }
+          accessibilityRole="button"
+          onPress={() => router.push('/notifications')}
+          style={styles.bell}
+        >
+          <Ionicons color={colors.textPrimary} name="notifications-outline" size={22} />
+          {unread > 0 ? (
+            <View style={styles.bellBadge}>
+              <Text style={styles.bellBadgeText}>{unread > 9 ? '9+' : unread}</Text>
+            </View>
+          ) : null}
+        </Pressable>
       </View>
 
       {query.isPending ? (
@@ -89,8 +112,34 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   header: {
-    gap: spacing.xs,
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     marginBottom: spacing.xl,
+  },
+  headerText: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  bell: {
+    marginTop: spacing.xs,
+    padding: spacing.xs,
+  },
+  bellBadge: {
+    alignItems: 'center',
+    backgroundColor: colors.danger,
+    borderRadius: radius.pill,
+    minWidth: 16,
+    paddingHorizontal: 4,
+    position: 'absolute',
+    right: 0,
+    top: 0,
+  },
+  bellBadgeText: {
+    color: colors.textInverse,
+    fontSize: 9,
+    fontWeight: '700',
+    lineHeight: 13,
   },
   eyebrow: {
     ...typography.label,

@@ -5,8 +5,10 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/providers/auth';
+import { ChatProvider } from '@/providers/chat';
 import { QueryProvider } from '@/providers/query';
 import { QueueProvider } from '@/providers/queue';
+import { usePushNotifications } from '@/hooks/use-push-notifications';
 import { colors } from '@/theme/tokens';
 
 function useAuthRedirect() {
@@ -43,6 +45,7 @@ function useAuthRedirect() {
 function RootNavigator() {
   const { state } = useAuth();
   useAuthRedirect();
+  usePushNotifications();
 
   if (state === 'loading') {
     return (
@@ -67,6 +70,9 @@ function RootNavigator() {
       <Stack.Screen name="sign-in" options={{ headerShown: false }} />
       <Stack.Screen name="unlock" options={{ headerShown: false }} />
       <Stack.Screen name="item/[id]" options={{ title: 'Item' }} />
+      <Stack.Screen name="chat/[id]" options={{ title: 'Chat' }} />
+      <Stack.Screen name="channel/[id]" options={{ title: 'Chat' }} />
+      <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
       <Stack.Screen name="log-time" options={{ title: 'Log time', presentation: 'modal' }} />
     </Stack>
   );
@@ -78,8 +84,10 @@ export default function RootLayout() {
       <QueryProvider>
         <AuthProvider>
           <QueueProvider>
-            <StatusBar style="dark" />
-            <RootNavigator />
+            <ChatProvider>
+              <StatusBar style="dark" />
+              <RootNavigator />
+            </ChatProvider>
           </QueueProvider>
         </AuthProvider>
       </QueryProvider>

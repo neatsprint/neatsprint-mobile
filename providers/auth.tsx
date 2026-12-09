@@ -14,6 +14,7 @@ import { api, getSession, hydrateSession, setSession, setSessionExpiredHandler }
 import { ApiError, type StoredSession } from '@/lib/api-client';
 import { biometricState, unlockWithBiometrics, type BiometricState } from '@/lib/biometrics';
 import { offlineQueue } from '@/lib/offline-queue';
+import { unregisterPushToken } from '@/lib/push';
 import { isMfaChallenge, type SessionUser, type TokenPair } from '@/lib/types';
 
 export type AuthState = 'loading' | 'signedOut' | 'locked' | 'signedIn';
@@ -220,6 +221,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     setBusy(true);
     try {
+      await unregisterPushToken().catch(() => undefined);
       await api.logout();
     } finally {
       await wipe();
@@ -230,6 +232,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOutEverywhere = useCallback(async () => {
     setBusy(true);
     try {
+      await unregisterPushToken().catch(() => undefined);
       await api.logoutEverywhere();
     } finally {
       await wipe();

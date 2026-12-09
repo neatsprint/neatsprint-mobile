@@ -80,3 +80,53 @@ export interface MyDay {
 	assigned_items: Item[];
 	completed_today: number;
 }
+
+export interface TenantUser {
+	id: string;
+	email: string;
+	full_name: string;
+	status: string;
+}
+
+export interface ChatChannel {
+	id: string;
+	team_id: string;
+	project_id: string | null;
+	name: string;
+	description: string | null;
+	type: 'TEAM' | 'PROJECT';
+	archived: boolean;
+	standup_enabled: boolean;
+	unread_count: number;
+	last_message_at: string | null;
+	created_at: string;
+}
+
+export interface ChatMessage {
+	id: string;
+	channel_id: string;
+	author_id: string | null;
+	body: string | null;
+	mentions: string[];
+	edited_at: string | null;
+	deleted: boolean;
+	system: boolean;
+	client_id: string | null;
+	created_at: string;
+}
+
+export interface ChatTicket {
+	ticket: string;
+	expires_in: number;
+	ws_path: string;
+}
+
+export interface NotificationItem {
+	id: string;
+	type: string;
+	title: string;
+	body: string;
+	link: string | null;
+	read_at: string | null;
+	created_at: string;
+}
