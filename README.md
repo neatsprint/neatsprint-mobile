@@ -2,10 +2,11 @@
 
 NeatSprint mobile app — on-the-go visibility, manual time and collaboration.
 
-> **Status**: **P2-T08 delivered** (2026-12-09). Sign-in with MFA, biometric unlock, `My day`,
-> `My work` and read-only item detail run against the existing API. Status updates, manual time and
-> the offline queue arrive in `P2-T09`; chat, push and deep-link routing in `P2-T10`; remote timer
-> stop in `P2-T11`. Screenshot review stays desktop-only.
+> **Status**: **P2-T08 and P2-T09 delivered** (2026-12-09). Sign-in with MFA, biometric unlock,
+> `My day`, `My work`, read-only item detail, status changes and manual time run against the
+> existing API. Writes are queued in the encrypted device store and flushed with retry/backoff when
+> the server is reachable. Chat, push and deep-link routing arrive in `P2-T10`; remote timer stop in
+> `P2-T11`. Screenshot review stays desktop-only.
 
 ## Stack
 
@@ -47,10 +48,14 @@ EXPO_PUBLIC_API_URL=http://192.168.1.20:8000/api/v1 npm start
 | `/unlock` | OS biometric prompt before the saved refresh token is used; password fallback |
 | `/(tabs)` Home | Greeting, open/completed counters, items assigned to you |
 | `/(tabs)/work` | Assigned items grouped by project with All / Open / Done filters |
-| `/(tabs)/profile` | Identity, roles, biometric state, API target, sign out and sign out everywhere |
-| `/item/[id]` | Item key, status, priority, estimate, due date, project and description |
+| `/(tabs)/profile` | Identity, roles, biometric state, offline queue, API target, sign out |
+| `/item/[id]` | Item detail, allowed status moves, log time, description |
+| `/log-time` | Duration presets/custom minutes and a comment; saves offline first |
 
-The app is read-only in `P2-T08`. Status changes and manual time (`P2-T09`) are the first writes.
+Status changes and manual time are the only writes. Both go through the offline queue: the app
+saves the change on the device, then syncs it (with retry/backoff) and refreshes the affected
+queries. The item screen keeps showing the last loaded copy when a refresh fails, so a change can
+still be queued offline.
 The launcher icon and splash still use the Expo template assets; the branded store assets are
 generated from the masters with `scripts/brand_assets.py` in `P2-T13`/`P2-T20`.
 
@@ -69,6 +74,12 @@ Gates from `docs/SECURITY_REVIEW_P2.md` in the platform repository, §3:
   network calls never leave tokens on the device. `Sign out everywhere` calls `/auth/logout-all`.
 - **Logging** is allow-listed (`lib/logging.ts`): tokens, passwords, emails, titles and message
   bodies are dropped before anything reaches the console or a crash reporter.
+- **Offline queue** (`lib/queue-core.ts`, ADR-037): status changes and manual time are stored in
+  SecureStore — one encrypted key per entry plus a chunked index, minimum fields, capped at 100
+  entries. The queue is purged on sign-out, sign-out-everywhere and session expiry, and it is never
+  written to AsyncStorage or a file. Time entries carry a client UUIDv7 and the batch sends an
+  `Idempotency-Key`, so a lost response cannot double-log time. A 4xx marks the entry failed and
+  leaves it for the user; network/5xx/429 retry with 30 s → 1 h backoff.
 - **Device binding** is deferred: mobile stays refresh-token-only in Phase 2 (ADR-035) with the
   rotation, revoke-all and biometric controls above. The desktop agent keeps its Ed25519 key.
 - **Deep links** use the registered `neatsprint://` scheme; every id is re-authorised by the API
@@ -82,6 +93,9 @@ Gates from `docs/SECURITY_REVIEW_P2.md` in the platform repository, §3:
 | Profile | `GET /auth/me` |
 | Home and lists | `GET /tasks/my-day` |
 | Item detail | `GET /tasks/backlog/{id}` |
+| Status change | `POST /tasks/backlog/{id}/transition` |
+| Manual time (queued) | `POST /work/sync` with `Idempotency-Key` |
+| Today's total | `GET /work/today` |
 
 `lib/api-client.ts` unwraps the `{ data, meta }` envelope, maps RFC 7807 problem details to
 `ApiError`, refreshes proactively 30 s before expiry and once reactively on `401`.
@@ -91,7 +105,7 @@ Gates from `docs/SECURITY_REVIEW_P2.md` in the platform repository, §3:
 ```bash
 npm run typecheck
 npm run lint
-npm test              # 22 unit tests (api client, session, logging, formatting)
+npm test              # 43 unit tests (api client, session, queue, sync, logging, formatting)
 npm run export:android
 npm run smoke         # live stack: 16 assertions against the gateway
 ```
@@ -102,10 +116,15 @@ and my day, opens an item, rotates the refresh token and checks revocation.
 Device evidence (Android API 36 emulator, Expo Go 58.0.6, 2026-12-09): sign-in against the live
 gateway, Home with the seeded assigned items, My work filters/grouping, item detail, Profile,
 force-stop → unlock screen (session survived in SecureStore), password fallback, and sign-out →
-force-stop → password form (session wiped). Biometric enrolment is unavailable on that emulator, so
-the prompt itself still needs a physical device. Device-only behaviour
-(biometrics, Keychain/Keystore, Expo Go) must be exercised on a simulator or phone — see the
-checklist below.
+force-stop → password form (session wiped).
+
+`P2-T09` evidence on the same emulator: an online status change (AUTH-3 → In review → Blocked) and a
+45-minute manual entry reached the server and Home showed `45m` logged; with the gateway stopped, a
+status change and a 30-minute entry queued behind the "Offline — 2 changes will sync" banner; the
+app was force-stopped and relaunched, the gateway restarted, and after signing in the queue flushed
+by itself (AUTH-1 → In progress, `1h 15m` logged, banner gone). Server rows confirmed `source=MANUAL`
+with client UUIDv7s. Biometric enrolment is unavailable on that emulator, so the prompt itself still
+needs a physical device.
 
 ### Device checklist (manual)
 
@@ -113,13 +132,16 @@ checklist below.
 2. Cancel the prompt and choose **Use password instead**: the password form appears, no PIN prompt.
 3. Sign out: relaunch shows the password form, not the unlock screen.
 4. Sign out everywhere from Profile, then try an old refresh token: the server rejects it.
-5. Enable airplane mode and open Home: the request fails with the retry state, no crash.
+5. Stop the gateway, change a status and log time: the banner counts both changes.
+6. Restart the gateway and tap **Sync now**: both changes reach the server exactly once.
+7. Force-stop while the queue is non-empty, relaunch and sign in: the queue still flushes.
+8. Sign out with a queued change: the queue is purged and nothing is sent afterwards.
 
 ## Before starting Phase 2 continued
 
 Read `docs/ARCHITECTURE.md` §8, `docs/DEVELOPMENT_PLAN.md` P2, `docs/UI_UX_DESIGN.md` §9 and
-`docs/MOBILE_GUIDE.md`. `P2-T09` must use an encrypted store for the offline queue (MOB-02) and
-`P2-T10` must authorise every deep link (MOB-04).
+`docs/MOBILE_GUIDE.md`. The offline queue is encrypted at rest (ADR-037); `P2-T10` must authorise
+every deep link (MOB-04).
 
 ## Licence
 

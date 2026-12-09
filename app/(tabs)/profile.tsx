@@ -5,10 +5,23 @@ import { Chip } from '@/components/pills';
 import { Screen } from '@/components/screen';
 import { APP_VERSION, API_BASE_URL } from '@/lib/config';
 import { useAuth } from '@/providers/auth';
+import { useQueue } from '@/providers/queue';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 
 export default function ProfileScreen() {
   const { user, biometrics, busy, signOut, signOutEverywhere } = useAuth();
+  const { pending, failed, busy: syncing, flushNow, discardFailed } = useQueue();
+
+  function confirmDiscardFailed() {
+    Alert.alert(
+      'Discard failed changes?',
+      'These changes were rejected by the server and will not be sent again.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Discard', style: 'destructive', onPress: () => void discardFailed() },
+      ],
+    );
+  }
 
   function confirmSignOutEverywhere() {
     Alert.alert(
@@ -48,6 +61,28 @@ export default function ProfileScreen() {
         />
         <Row label="Token storage" value="Device secure store" />
         <Row label="Sign-in" value="Email and password + MFA" last />
+      </View>
+
+      <Text style={styles.sectionTitle}>Offline queue</Text>
+      <View style={styles.card}>
+        <Row label="Waiting to sync" value={String(pending)} />
+        <Row label="Failed" value={String(failed)} last />
+        <View style={styles.queueActions}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={syncing || pending + failed === 0}
+            onPress={() => void flushNow(true)}
+          >
+            <Text style={[styles.queueAction, pending + failed === 0 && styles.queueActionMuted]}>
+              {syncing ? 'Syncing…' : 'Sync now'}
+            </Text>
+          </Pressable>
+          {failed > 0 ? (
+            <Pressable accessibilityRole="button" onPress={confirmDiscardFailed}>
+              <Text style={styles.discard}>Discard failed</Text>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       <Text style={styles.sectionTitle}>About</Text>
@@ -147,6 +182,23 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     flexShrink: 1,
     textAlign: 'right',
+  },
+  queueActions: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.lg,
+    minHeight: 44,
+  },
+  queueAction: {
+    ...typography.bodyStrong,
+    color: colors.primary,
+  },
+  queueActionMuted: {
+    color: colors.textTertiary,
+  },
+  discard: {
+    ...typography.bodyStrong,
+    color: colors.danger,
   },
   secondaryButton: {
     alignItems: 'center',
