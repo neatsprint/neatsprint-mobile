@@ -1,0 +1,47 @@
+# Mobile E2E (`maestro/smoke.yaml`)
+#
+# Runs against a preview/dev build on an emulator or a USB device:
+#
+#   maestro test -e DEMO_EMAIL=owner@acme-labs.com -e DEMO_PASSWORD='NeatSprint!2026' maestro/smoke.yaml
+#
+# The flow uses the seeded demo account and the live gateway. In Expo Go the app id is
+# `host.exp.exponent`; this flow targets the standalone package (`com.neatsprint.app`), so use a
+# preview APK from `eas build --profile preview` (P2-T13) or a local `expo run:android` build.
+appId: com.neatsprint.app
+---
+- launchApp:
+    clearState: true
+
+- assertVisible: "Welcome back"
+- tapOn: "you@company.com"
+- inputText: ${DEMO_EMAIL}
+- tapOn: "Your password"
+- inputText: ${DEMO_PASSWORD}
+- tapOn: "Sign in"
+
+# Home
+- extendedWaitUntil:
+    visible: "Assigned to you"
+    timeout: 25000
+- assertVisible: "Logged today"
+
+# My work
+- tapOn: "My work"
+- assertVisible: "All"
+
+# Chat
+- tapOn: "Chat"
+- assertVisible: "Team chat"
+
+# Notifications from the Home bell
+- tapOn: "Home"
+- tapOn:
+    id: "notifications-bell"
+- assertVisible: "Notifications"
+- back
+
+# Profile and sign-out
+- tapOn: "Profile"
+- assertVisible: "Security"
+- tapOn: "Sign out"
+- assertVisible: "Welcome back"

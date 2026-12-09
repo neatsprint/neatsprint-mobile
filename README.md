@@ -124,10 +124,12 @@ Gates from `docs/SECURITY_REVIEW_P2.md` in the platform repository, §3:
 ```bash
 npm run typecheck
 npm run lint
+npm run version:check # marketing version + identifiers OAuth clients bind to
 npm test              # 76 unit tests (api client, session, queue, sync, chat, links, push, timer)
 npm run export:android
 npm run smoke         # live stack: 16 auth/list assertions against the gateway
 npm run smoke:chat    # live stack: 23 chat/socket/push assertions
+npm run e2e           # Maestro smoke on a preview build/device (needs maestro installed)
 ```
 
 `npm run smoke` needs the platform stack (`docker compose up -d`). It signs in, reads the profile
@@ -148,6 +150,15 @@ app was force-stopped and relaunched, the gateway restarted, and after signing i
 by itself (AUTH-1 → In progress, `1h 15m` logged, banner gone). Server rows confirmed `source=MANUAL`
 with client UUIDv7s. Biometric enrolment is unavailable on that emulator, so the prompt itself still
 needs a physical device.
+
+### Release builds (`P2-T13`)
+
+`eas.json` defines **preview** (internal APK; also the build used to verify push, since Expo Go
+cannot receive remote pushes) and **production** (AAB, EAS-managed keystore, auto-incremented
+versions). Build with `npx eas-cli build --profile preview --platform android` after `eas init`; the
+GitHub `release` workflow does the same and needs the `EXPO_TOKEN` secret. Store copy, data-safety,
+App Privacy and review notes live in [`store/`](store/README.md); the whole path is
+`docs/RELEASE_PIPELINES.md` in the platform repo.
 
 ### Device checklist (manual)
 
@@ -171,8 +182,9 @@ Read `docs/ARCHITECTURE.md` §8, `docs/DEVELOPMENT_PLAN.md` P2, `docs/UI_UX_DESI
 `docs/MOBILE_GUIDE.md`. The offline queue is encrypted at rest (ADR-037), deep links are
 API-authorised (ADR-036, MOB-04 closed), chat is live over the ticket socket, push delivers through
 FCM from IAM when credentials exist (ADR-039), and the phone stops a desktop timer by queueing a
-`STOP_TIMER` command (ADR-040). Next: release pipelines (`P2-T13`), then mobile Google sign-in
-(`P2-T24`) and store submissions (`P2-T20`).
+`STOP_TIMER` command (ADR-040). Release profiles and store metadata are in place (ADR-041); the next
+work is mobile Google sign-in (`P2-T24`, needs the release SHA-1) and store submissions (`P2-T20`,
+which needs the Apple/Google accounts and the public legal URLs).
 
 ## Licence
 
