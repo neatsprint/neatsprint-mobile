@@ -53,6 +53,7 @@ export default function HomeScreen() {
           accessibilityRole="button"
           onPress={() => router.push('/notifications')}
           style={styles.bell}
+          testID="notifications-bell"
         >
           <Ionicons color={colors.textPrimary} name="notifications-outline" size={22} />
           {unread > 0 ? (

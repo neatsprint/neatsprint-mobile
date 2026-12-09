@@ -1,0 +1,76 @@
+name: release
+
+# Manual release build through EAS (`P2-T13`).
+#
+# Needs the repository secret EXPO_TOKEN (Expo access token with build and submit scope) and an
+# EAS project (`eas init`). Without them the job fails with a clear message instead of pretending
+# to build. Store submission is a separate opt-in and needs the P2-T20 accounts.
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Build profile
+        type: choice
+        options: [preview, production]
+        default: preview
+      platform:
+        description: Platform
+        type: choice
+        options: [android, ios, all]
+        default: android
+      submit:
+        description: Submit the production build to the stores (needs P2-T20 credentials)
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-${{ inputs.profile }}-${{ inputs.platform }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: eas build (${{ inputs.profile }} / ${{ inputs.platform }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      EXPO_NO_TELEMETRY: "1"
+      CI: "true"
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Require an Expo token
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Set the EXPO_TOKEN repository secret (Expo access token with build and submit scope)."
+            exit 1
+          fi
+
+      - name: Require release identifiers
+        env:
+          RELEASE_STRICT: "1"
+        run: npm run version:check
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+          packager: npm
+
+      - name: Build
+        run: eas build --platform ${{ inputs.platform }} --profile ${{ inputs.profile }} --non-interactive
+
+      - name: Submit
+        if: ${{ inputs.submit && inputs.profile == 'production' }}
+        run: eas submit --platform ${{ inputs.platform }} --profile production --non-interactive
