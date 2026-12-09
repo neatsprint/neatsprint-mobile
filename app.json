@@ -32,6 +32,12 @@
           "faceIDPermission": "NeatSprint uses Face ID to unlock your saved session."
         }
       ],
+      [
+        "expo-notifications",
+        {
+          "color": "#4F46E5"
+        }
+      ],
       "expo-font"
     ],
     "experiments": {

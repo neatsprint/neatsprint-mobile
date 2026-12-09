@@ -46,8 +46,12 @@ EXPO_PUBLIC_API_URL=http://192.168.1.20:8000/api/v1 npm start
 | :--- | :--- |
 | `/sign-in` | Email + password, TOTP challenge, inline problem details, password visibility |
 | `/unlock` | OS biometric prompt before the saved refresh token is used; password fallback |
-| `/(tabs)` Home | Greeting, open/completed counters, items assigned to you |
+| `/(tabs)` Home | Greeting, open/completed counters, items assigned to you, notification bell |
 | `/(tabs)/work` | Assigned items grouped by project with All / Open / Done filters |
+| `/(tabs)/chat` | Channel rail with unread counts, last activity and a live/offline pill |
+| `/chat/[id]` | Thread: history paging, composer, live edits/deletes, mark read |
+| `/channel/[id]` | `neatsprint://channel/<id>` redirect into the thread |
+| `/notifications` | In-app notifications, unread state, mark all read, tap-to-open |
 | `/(tabs)/profile` | Identity, roles, biometric state, offline queue, API target, sign out |
 | `/item/[id]` | Item detail, allowed status moves, log time, description |
 | `/log-time` | Duration presets/custom minutes and a comment; saves offline first |
@@ -83,7 +87,13 @@ Gates from `docs/SECURITY_REVIEW_P2.md` in the platform repository, §3:
 - **Device binding** is deferred: mobile stays refresh-token-only in Phase 2 (ADR-035) with the
   rotation, revoke-all and biometric controls above. The desktop agent keeps its Ed25519 key.
 - **Deep links** use the registered `neatsprint://` scheme; every id is re-authorised by the API
-  before a screen renders it (ADR-036). Link handling ships with `P2-T10`.
+  before a screen renders it (ADR-036). `lib/links.ts` accepts `item`, `channel`, `notifications`
+  and web backlog links carrying `?item=<uuid>`, requires a UUID, and fails closed to the not-found
+  screen otherwise (`tests/links.test.ts` covers traversal, foreign hosts and `javascript:` inputs).
+- **Push** registers the OS device token (FCM/APNs) after sign-in and deletes the registry row on
+  sign-out; the token lives in SecureStore and is never logged. Notification data carries `link`,
+  so a tap routes through the same validated deep-link path. Expo Go cannot receive remote pushes
+  (Expo removed that support in SDK 53+), so delivery is verified on a dev build in `P2-T13`.
 
 ## API contract used
 
@@ -96,6 +106,13 @@ Gates from `docs/SECURITY_REVIEW_P2.md` in the platform repository, §3:
 | Status change | `POST /tasks/backlog/{id}/transition` |
 | Manual time (queued) | `POST /work/sync` with `Idempotency-Key` |
 | Today's total | `GET /work/today` |
+| Chat channels / history | `GET /chat/channels`, `GET /chat/channels/{id}/messages` |
+| Send / edit / delete a message | `POST /chat/channels/{id}/messages` (client UUIDv7), `PATCH`/`DELETE /chat/messages/{id}` |
+| Live socket | `POST /chat/tickets` (`client=MOBILE`) → `GET /chat/ws?ticket=` |
+| Read state | `POST /chat/channels/{id}/read` |
+| Notifications | `GET /iam/notifications`, `POST /iam/notifications/{id}/read`, `/read-all` |
+| Push registry | `POST/DELETE /iam/me/push-tokens` |
+| Author names | `GET /iam/users?page=1&per_page=200` |
 
 `lib/api-client.ts` unwraps the `{ data, meta }` envelope, maps RFC 7807 problem details to
 `ApiError`, refreshes proactively 30 s before expiry and once reactively on `401`.
@@ -105,13 +122,17 @@ Gates from `docs/SECURITY_REVIEW_P2.md` in the platform repository, §3:
 ```bash
 npm run typecheck
 npm run lint
-npm test              # 43 unit tests (api client, session, queue, sync, logging, formatting)
+npm test              # 70 unit tests (api client, session, queue, sync, chat socket, links, push)
 npm run export:android
-npm run smoke         # live stack: 16 assertions against the gateway
+npm run smoke         # live stack: 16 auth/list assertions against the gateway
+npm run smoke:chat    # live stack: 23 chat/socket/push assertions
 ```
 
 `npm run smoke` needs the platform stack (`docker compose up -d`). It signs in, reads the profile
 and my day, opens an item, rotates the refresh token and checks revocation.
+`npm run smoke:chat` signs in as the seeded lead (a team member), picks a channel it can post to,
+round-trips a message over the ticket socket (fan-out, idempotent resend, delete fan-out, ping),
+then registers, lists and removes a push token and reads the notification list.
 
 Device evidence (Android API 36 emulator, Expo Go 58.0.6, 2026-12-09): sign-in against the live
 gateway, Home with the seeded assigned items, My work filters/grouping, item detail, Profile,
@@ -136,12 +157,17 @@ needs a physical device.
 6. Restart the gateway and tap **Sync now**: both changes reach the server exactly once.
 7. Force-stop while the queue is non-empty, relaunch and sign in: the queue still flushes.
 8. Sign out with a queued change: the queue is purged and nothing is sent afterwards.
+9. Open Chat, send a message: it appears immediately; a second signed-in device sees it live.
+10. Receive an assignment while the app is closed, tap the push: the item opens (dev build).
+11. Open a notification from the bell: the item or channel opens and the badge clears.
 
 ## Before starting Phase 2 continued
 
 Read `docs/ARCHITECTURE.md` §8, `docs/DEVELOPMENT_PLAN.md` P2, `docs/UI_UX_DESIGN.md` §9 and
-`docs/MOBILE_GUIDE.md`. The offline queue is encrypted at rest (ADR-037); `P2-T10` must authorise
-every deep link (MOB-04).
+`docs/MOBILE_GUIDE.md`. The offline queue is encrypted at rest (ADR-037), deep links are
+API-authorised (ADR-036, MOB-04 closed), chat is live over the ticket socket and push delivers
+through FCM from IAM when credentials exist (ADR-039). Next: remote timer stop (`P2-T11`), then
+release pipelines (`P2-T13`) and store submissions (`P2-T20`).
 
 ## Licence
 

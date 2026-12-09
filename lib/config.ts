@@ -20,6 +20,12 @@ export const WEB_BASE_URL = stripTrailingSlash(
 	process.env.EXPO_PUBLIC_WEB_URL ?? 'http://localhost:3000',
 );
 
+/**
+ * The chat socket lives next to the REST API, so it shares the same host and prefix.
+ * `http`→`ws`, `https`→`wss`.
+ */
+export const WS_BASE_URL = API_BASE_URL.replace(/^http(s?):\/\//, 'ws$1://');
+
 /** Timeout for a single HTTP request. Uploads arrive with P2-T09. */
 export const REQUEST_TIMEOUT_MS = 15_000;
 
