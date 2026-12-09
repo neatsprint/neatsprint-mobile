@@ -1,12 +1,20 @@
 version: 2
 updates:
-  - package-ecosystem: uv
+  - package-ecosystem: npm
     directory: "/"
     schedule:
       interval: weekly
+    open-pull-requests-limit: 5
     groups:
-      python:
-        patterns: ["*"]
+      expo:
+        patterns: ["expo", "expo-*", "@expo/*"]
+      tooling:
+        patterns: ["eslint*", "typescript", "vitest", "@vitest/*", "@types/*"]
+    ignore:
+      # @expo/fingerprint (Expo SDK 58) pins minimatch ^10.2.6. The advisory fix path would
+      # downgrade Expo to 52, so hold this until Expo ships a patched dependency. The vulnerable
+      # code path is build-time glob expansion on repo-owned inputs, not runtime input.
+      - dependency-name: minimatch
 
   - package-ecosystem: github-actions
     directory: "/"
