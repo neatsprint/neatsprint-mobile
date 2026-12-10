@@ -6,6 +6,9 @@
   "build": {
     "preview": {
       "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_ALLOW_HTTP": "1"
+      },
       "android": {
         "buildType": "apk"
       },
