@@ -7,6 +7,11 @@
 # The flow uses the seeded demo account and the live gateway. In Expo Go the app id is
 # `host.exp.exponent`; this flow targets the standalone package (`com.neatsprint.app`), so use a
 # preview APK from `eas build --profile preview` (P2-T13) or a local `expo run:android` build.
+#
+# Two lessons from the first hardware run (`P2-T21`):
+#   * dismiss the keyboard before tapping the primary button, otherwise the tap lands on a key;
+#   * address the tabs by test id, because "Home" also matches Android's system home button and
+#     tapping that backgrounds the app.
 appId: com.neatsprint.app
 ---
 - launchApp:
@@ -17,6 +22,7 @@ appId: com.neatsprint.app
 - inputText: ${DEMO_EMAIL}
 - tapOn: "Your password"
 - inputText: ${DEMO_PASSWORD}
+- hideKeyboard
 - tapOn: "Sign in"
 
 # Home
@@ -26,22 +32,31 @@ appId: com.neatsprint.app
 - assertVisible: "Logged today"
 
 # My work
-- tapOn: "My work"
+- tapOn:
+    id: "tab-work"
 - assertVisible: "All"
 
 # Chat
-- tapOn: "Chat"
+- tapOn:
+    id: "tab-chat"
 - assertVisible: "Team chat"
 
 # Notifications from the Home bell
-- tapOn: "Home"
+- tapOn:
+    id: "tab-home"
 - tapOn:
     id: "notifications-bell"
 - assertVisible: "Notifications"
 - back
 
 # Profile and sign-out
-- tapOn: "Profile"
+- tapOn:
+    id: "tab-profile"
 - assertVisible: "Security"
-- tapOn: "Sign out"
+- scrollUntilVisible:
+    element:
+      id: "sign-out"
+    direction: DOWN
+- tapOn:
+    id: "sign-out"
 - assertVisible: "Welcome back"
