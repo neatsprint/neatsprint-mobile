@@ -27,9 +27,12 @@ export function TimerCard() {
 
   const session = timer.data ?? null;
   const item = useItem(session?.item_id ?? undefined);
+  // Depend on the id, not the object: every refetch returns a new snapshot, and using the object
+  // here would restart the poll (and reset the attempt count) on every tick.
+  const sessionId = session?.id ?? null;
 
   useEffect(() => {
-    if (!pendingStop || !session || timedOut) {
+    if (!pendingStop || !sessionId || timedOut) {
       return;
     }
     let attempts = 0;
@@ -42,7 +45,7 @@ export function TimerCard() {
       }
     }, POLL_INTERVAL_MS);
     return () => clearInterval(handle);
-  }, [pendingStop, session, timedOut, queryClient]);
+  }, [pendingStop, sessionId, timedOut, queryClient]);
 
   if (!session && !pendingStop) {
     return null;
