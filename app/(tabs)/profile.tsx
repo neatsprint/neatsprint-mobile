@@ -97,6 +97,7 @@ export default function ProfileScreen() {
         disabled={busy}
         onPress={() => void signOut()}
         style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+        testID="sign-out"
       >
         <Text style={styles.secondaryText}>{busy ? 'Signing out…' : 'Sign out'}</Text>
       </Pressable>
