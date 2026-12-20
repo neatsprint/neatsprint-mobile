@@ -62,7 +62,7 @@ jobs:
           RELEASE_STRICT: "1"
         run: npm run version:check
 
-      - uses: expo/expo-github-action@v8
+      - uses: expo/expo-github-action@v9
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
